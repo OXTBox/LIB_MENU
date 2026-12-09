@@ -28,6 +28,23 @@
   from folders (`Menus/File/Open/<type>/`, one file = one line: recipe, .lnk, .bat, .ps1 or xTalk).
   Simulated users on V: (alex crowded, kenji code page, jordan shortcuts only). See `OPEN_IN.md`.
 
+- **m1-01** (8 Dec 2026, branch `menu-contrast`, waiting for you): LIB_MENU knows where it runs and
+  checks that popup menu text reads.
+  - `Menu.Environment()` answers engine,mode: OXT-Beyond / OpenXTalk / LiveCode / Python, and IDE /
+    built app / headless. OXT-Beyond is told from LiveCode by `the version` (`9.7.1-BeyondEngine`).
+    The Python runtime has no `the version`, so it answers `Python,built app`.
+  - `Menu.Contrast(ink, paper)` gives the reading ratio (1 to 21; 4.5 or more reads), from numbers,
+    `#rrggbb` or colour names. The names come from `Data/colour_names.txt`, made from X11 by
+    `tools/make_colour_names.py`.
+  - `Menu.CheckPopups(stack)` lists every menu button whose text may not read. A colour that nothing
+    in the stack sets counts as "unknown", because OXT-Beyond's dark mode passes only part of its
+    colours down (ISSUES 0051). `Menu.FixPopups stack` gives those popups black text on white,
+    always as a pair. It saves nothing, and so far it has not been run on any of your stacks.
+  - First finding: in the Python window, Thrmnlra's popup button `xbMenu` (xt3d test bench) has
+    black text on the stack's black, ratio 1. Not changed.
+  - Tests: t83 44/44 and t43 100/100 on both engines; the functions also tried in the Python runtime.
+    **Not seen on screen.**
+
 ## For the owner
 
 - Try a board (Project Map or On Git or Not): click a box, pick "Explore here..." and

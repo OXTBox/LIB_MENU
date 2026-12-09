@@ -656,6 +656,212 @@ function Menu.Error
    return sError
 end Menu.Error
 
+-------------------------------------------------------------------- where we run, and menus that read (m1-01)
+-- The owner (3 Dec): tell OXT-Beyond from LiveCode (and a built app), and make sure every popup menu
+-- button's text contrasts with its background. OXT-Beyond's dark mode passes only part of its colours
+-- down (ISSUES 0051), so a colour nothing in the stack sets is "unknown" here: it could be anything.
+--   Menu.Environment()          engine,mode: OXT-Beyond | OpenXTalk | LiveCode | Python | other,
+--                               IDE | built app | headless (the Python runtime says built app)
+--   Menu.EngineOf(tVersion), Menu.ModeOf(tEnvironment)  the same from given strings (tests)
+--   Menu.RGB(tColour)           "r,g,b" from r,g,b / #rrggbb / a colour name; empty when unknown
+--   Menu.Contrast(tInk, tPaper) the contrast ratio, 1 to 21 (WCAG), 2 decimals; empty when unknown
+--   Menu.InkFor(tPaper)         black or white, whichever reads better on tPaper
+--   Menu.CheckPopups(tStack, tAll)  the menu buttons of every card whose text may not read: one line
+--                               each: long id TAB menuMode TAB ink TAB paper TAB ratio TAB low|unknown
+--                               (tAll true: every menu button, the good ones say ok)
+--   Menu.FixPopups tStack, tAll  those popup buttons (tAll: every menu button) get black text on white,
+--                               as a pair (black alone on an inherited dark paper would be worse);
+--                               the result: how many. Not saved: the caller decides.
+
+constant kReadable = 4.5     -- WCAG AA for ordinary text
+local sColourNames           -- lower-case name, no spaces -> r,g,b (Data/colour_names.txt)
+
+function Menu.EngineOf pVersion
+   if pVersion is "(none)" then return "Python"   -- our Python runtime has no "the version"
+   if pVersion contains "Beyond" then return "OXT-Beyond"
+   if pVersion contains "OpenXTalk" or pVersion contains "OXT" then return "OpenXTalk"
+   if char 1 of pVersion is an integer then return "LiveCode"
+   return "other"
+end Menu.EngineOf
+
+function Menu.ModeOf pEnvironment
+   switch pEnvironment
+      case "development"
+         return "IDE"
+      case "standalone application"
+         return "built app"
+      case "server"
+      case "command line"
+         return "headless"
+   end switch
+   if pEnvironment is empty then return "unknown"
+   return pEnvironment
+end Menu.ModeOf
+
+function Menu.Environment
+   local tVersion, tEnv, tErr
+   try
+      put the version into tVersion
+   catch tErr
+      put "(none)" into tVersion
+   end try
+   try
+      put the environment into tEnv
+   catch tErr
+      put empty into tEnv
+   end try
+   return Menu.EngineOf(tVersion) & "," & Menu.ModeOf(tEnv)
+end Menu.Environment
+
+function Menu.RGB pColour
+   local tR, tKey
+   put word 1 to -1 of pColour into pColour
+   if pColour is empty then return empty
+   if the number of items of pColour >= 3 then
+      repeat with i = 1 to 3
+         if item i of pColour is not an integer or item i of pColour < 0 or item i of pColour > 255 then return empty
+         put (item i of pColour + 0) & "," after tR
+      end repeat
+      return char 1 to -2 of tR
+   end if
+   if char 1 of pColour is "#" then
+      if not matchText(pColour, "^#[0-9A-Fa-f]{6}$") then return empty
+      repeat with i = 2 to 6 step 2
+         put baseConvert(char i to i + 1 of pColour, 16, 10) & "," after tR
+      end repeat
+      return char 1 to -2 of tR
+   end if
+   menuLoadColourNames
+   put toLower(replaceText(pColour, "\s", "")) into tKey
+   return sColourNames[tKey]
+end Menu.RGB
+
+-- the WCAG relative luminance of r,g,b (0 black .. 1 white)
+function Menu.Luminance pRGB
+   local tSum, c
+   put Menu.RGB(pRGB) into pRGB
+   if pRGB is empty then return empty
+   put 0 into tSum
+   repeat with i = 1 to 3
+      put item i of pRGB / 255 into c
+      if c <= 0.03928 then
+         put c / 12.92 into c
+      else
+         put ((c + 0.055) / 1.055) ^ 2.4 into c
+      end if
+      add c * item i of "0.2126,0.7152,0.0722" to tSum
+   end repeat
+   return tSum
+end Menu.Luminance
+
+function Menu.Contrast pInk, pPaper
+   local a, b
+   put Menu.Luminance(pInk) into a
+   put Menu.Luminance(pPaper) into b
+   if a is empty or b is empty then return empty
+   return round((max(a, b) + 0.05) / (min(a, b) + 0.05), 2)
+end Menu.Contrast
+
+function Menu.InkFor pPaper
+   if Menu.Contrast("0,0,0", pPaper) >= Menu.Contrast("255,255,255", pPaper) then return "0,0,0"
+   return "255,255,255"
+end Menu.InkFor
+
+function Menu.CheckPopups pStack, pAll
+   local tOut, tSeen, tKey, tBtn, tInk, tPaper, tRatio, tSay, tMode
+   if pStack is empty or there is not a stack pStack then
+      put "no stack " & pStack into sError
+      return empty
+   end if
+   put the long id of stack pStack into pStack
+   repeat with c = 1 to the number of cards of pStack
+      repeat with b = 1 to the number of buttons of card c of pStack
+         put the long id of button b of card c of pStack into tBtn
+         if the style of tBtn is not "menu" then next repeat
+         -- a group on many cards: once
+         put the short id of tBtn & "/" & the short name of the owner of card c of pStack into tKey
+         if tSeen[tKey] is true then next repeat
+         put true into tSeen[tKey]
+         put the menuMode of tBtn into tMode
+         put menuSetColour(tBtn, "ink") into tInk
+         put menuSetColour(tBtn, "paper") into tPaper
+         put Menu.Contrast(tInk, tPaper) into tRatio
+         if tRatio is empty then
+            put "unknown" into tSay
+         else if tRatio < kReadable then
+            put "low" into tSay
+         else
+            put "ok" into tSay
+         end if
+         if tSay is not "ok" or pAll is true then
+            put tBtn & tab & tMode & tab & tInk & tab & tPaper & tab & tRatio & tab & tSay & return after tOut
+         end if
+      end repeat
+   end repeat
+   return char 1 to -2 of tOut
+end Menu.CheckPopups
+
+command Menu.FixPopups pStack, pAll
+   local tList, tLine, tCount, tBtn
+   put Menu.CheckPopups(pStack, false) into tList
+   put 0 into tCount
+   set the itemDelimiter to tab
+   repeat for each line tLine in tList
+      if pAll is not true and item 2 of tLine is not "popup" then next repeat
+      put item 1 of tLine into tBtn
+      set the textColor of tBtn to "0,0,0"
+      set the backgroundColor of tBtn to "255,255,255"
+      add 1 to tCount
+   end repeat
+   return tCount
+end Menu.FixPopups
+
+-- the colour pObject shows (pWhich "ink": textColor, else foregroundColor; "paper": backgroundColor) when
+-- something in the stack sets it (pObject, its groups, card, stack, main stack); empty when only the
+-- engine's own default is left (that default differs by engine and theme: ISSUES 0051)
+private function menuSetColour pObject, pWhich
+   local tObj, tC, tErr
+   put pObject into tObj
+   repeat 12 times
+      if tObj is empty then exit repeat
+      try
+         if pWhich is "ink" then
+            put the textColor of tObj into tC
+            if tC is empty then
+               put the foregroundColor of tObj into tC
+            end if
+         else
+            put the backgroundColor of tObj into tC
+         end if
+      catch tErr
+         put empty into tC
+      end try
+      if tC is not empty then return Menu.RGB(tC)
+      try
+         put the long id of the owner of tObj into tObj
+      catch tErr
+         put empty into tObj
+      end try
+   end repeat
+   return empty
+end menuSetColour
+
+private command menuLoadColourNames
+   local tPath, tLine
+   if sColourNames is an array then exit menuLoadColourNames
+   put the effective fileName of stack "LIB_MENU" into tPath
+   set the itemDelimiter to "/"
+   put item 1 to -3 of tPath & "/Data/colour_names.txt" into tPath
+   put empty into sColourNames
+   put "" into sColourNames["-"]
+   if there is not a file tPath then exit menuLoadColourNames
+   set the itemDelimiter to tab
+   repeat for each line tLine in url ("file:" & tPath)
+      if char 1 of tLine is "#" or tLine is empty then next repeat
+      put item 2 of tLine into sColourNames[item 1 of tLine]
+   end repeat
+end menuLoadColourNames
+
 -------------------------------------------------------------------- private
 
 -- the game or app name: empty = the default app; a path is not a name
