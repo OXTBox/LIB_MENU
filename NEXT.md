@@ -36,16 +36,18 @@
   - `Menu.Contrast(ink, paper)` gives the reading ratio (1 to 21; 4.5 or more reads), from numbers,
     `#rrggbb` or colour names. The names come from `Data/colour_names.txt`, made from X11 by
     `tools/make_colour_names.py`.
-  - `Menu.CheckPopups(stack)` lists every menu button whose text may not read. A colour that nothing
-    in the stack sets counts as "unknown", because OXT-Beyond's dark mode passes only part of its
-    colours down (ISSUES 0051). `Menu.FixPopups stack` gives those popups black text on white,
-    always as a pair. It saves nothing, and so far it has not been run on any of your stacks.
-  - A button with its own text colour but no paper of its own is "theme". That is the menu trigger
-    rule (black text, the theme's own menu paper), so it is not listed and the fix leaves it alone.
-    Thrmnlra's `xbMenu` is one. **Question for you:** in OXT-Beyond on Windows, does a hidden popup's
-    list draw on the system's menu paper, or on the stack's background colour? Headless can't tell.
-  - Tests: t83 47/47 and t43 100/100 on both engines. In the Python runtime only a few calls were tried
-    (Menu.Environment, the colours, CheckPopups and FixPopups on Thrmnlra).
+  - **What you saw (9 Dec, OXT-Beyond):** a menu's list is the system's own white menu. The stack's
+    and the button's background colours never reach it; only the text colour does (the button's own,
+    or one it inherits from the stack). The menu itself is a stack: a button whose `menuName` names a
+    stack shows that stack, and its own colours.
+  - `Menu.CheckPopups(stack)` lists every menu button (tabs left out) whose text won't read on that white
+    list: for example light grey text inherited from a game's stack. Text nothing sets counts as the
+    system's black. A stack menu is judged by its own colours. A colour name it can't read is "unknown".
+  - `Menu.FixPopups stack` gives those popups black text. A stack menu is left for a person to fix.
+    It saves nothing, and so far it has not been run on any of your stacks.
+  - Thrmnlra's `xbMenu` (black text): ok, 21.
+  - Tests: t83 50/50 and t43 100/100 on both engines. In the Python runtime only a few calls were tried
+    (Menu.Environment, the colours, CheckPopups on Thrmnlra).
     **Not seen on screen.**
 
 ## For the owner

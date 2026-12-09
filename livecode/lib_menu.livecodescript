@@ -658,23 +658,26 @@ end Menu.Error
 
 -------------------------------------------------------------------- where we run, and menus that read (m1-01)
 -- The owner (3 Dec): tell OXT-Beyond from LiveCode (and a built app), and make sure every popup menu
--- button's text contrasts with its background. OXT-Beyond's dark mode passes only part of its colours
--- down (ISSUES 0051), so a colour nothing in the stack sets is "unknown" here: it could be anything.
+-- button's text reads. The owner (9 Dec, seen in OXT-Beyond): a menu's list is the system's own white
+-- menu. The stack's and the button's backgroundColor never reach it; only the text colour
+-- (foregroundColor / textColor, the button's own or inherited) does. So the paper is always white here,
+-- and a text colour nothing sets is the system's black. A button whose menuName is a stack shows that
+-- stack as its menu, and that stack's own colours show.
 --   Menu.Environment()          engine,mode: OXT-Beyond | OpenXTalk | LiveCode | Python | other,
 --                               IDE | built app | headless (the Python runtime says built app)
 --   Menu.EngineOf(tVersion), Menu.ModeOf(tEnvironment)  the same from given strings (tests)
 --   Menu.RGB(tColour)           "r,g,b" from r,g,b / #rrggbb / a colour name; empty when unknown
 --   Menu.Contrast(tInk, tPaper) the contrast ratio, 1 to 21 (WCAG), 2 decimals; empty when unknown
 --   Menu.InkFor(tPaper)         black or white, whichever reads better on tPaper
---   Menu.CheckPopups(tStack, tAll)  the menu buttons of every card whose text may not read: one line
---                               each: long id TAB menuMode TAB ink TAB paper TAB ratio TAB low|unknown
---                               (tAll true: every menu button; the good ones say ok, and "theme" = its
---                               own text colour on the theme's menu paper, the menu trigger rule: let be)
---   Menu.FixPopups tStack, tAll  those popup buttons (tAll: every menu button) get black text on white,
---                               as a pair (black alone on an inherited dark paper would be worse);
---                               the result: how many. Not saved: the caller decides.
+--   Menu.CheckPopups(tStack, tAll)  the menu buttons of every card (tabs left out) whose text does not
+--                               read: one line each: long id TAB menuMode (or stack:<name>) TAB ink TAB
+--                               paper TAB ratio TAB low|unknown (tAll true: every one; the good say ok)
+--   Menu.FixPopups tStack, tAll  those popup buttons (tAll: every menu button) get black text; a stack
+--                               menu is left for a person. The result: how many. Not saved.
 
 constant kReadable = 4.5     -- WCAG AA for ordinary text
+constant kSystemPaper = "255,255,255"   -- the system menu list (owner, 9 Dec)
+constant kSystemInk = "0,0,0"
 local sColourNames           -- lower-case name, no spaces -> r,g,b (Data/colour_names.txt)
 
 function Menu.EngineOf pVersion
@@ -769,7 +772,7 @@ function Menu.InkFor pPaper
 end Menu.InkFor
 
 function Menu.CheckPopups pStack, pAll
-   local tOut, tSeen, tKey, tBtn, tInk, tPaper, tRatio, tSay, tMode
+   local tOut, tSeen, tKey, tBtn, tInk, tPaper, tRatio, tSay, tMode, tMenuStack
    if pStack is empty or there is not a stack pStack then
       put "no stack " & pStack into sError
       return empty
@@ -779,25 +782,36 @@ function Menu.CheckPopups pStack, pAll
       repeat with b = 1 to the number of buttons of card c of pStack
          put the long id of button b of card c of pStack into tBtn
          if the style of tBtn is not "menu" then next repeat
+         put the menuMode of tBtn into tMode
+         if tMode is "tabbed" then next repeat   -- tabs are drawn in the card, not as a list
          -- a group on many cards: once
          put the short id of tBtn & "/" & the short name of the owner of card c of pStack into tKey
          if tSeen[tKey] is true then next repeat
          put true into tSeen[tKey]
-         put the menuMode of tBtn into tMode
-         put menuSetColour(tBtn, "ink") into tInk
-         put menuSetColour(tBtn, "paper") into tPaper
+         put the menuName of tBtn into tMenuStack
+         if tMenuStack is not empty and there is a stack tMenuStack then
+            -- a stack shown as the menu: its own colours show (stack menu)
+            put "stack:" & the short name of stack tMenuStack into tMode
+            put menuSetColour(the long id of stack tMenuStack, "ink") into tInk
+            put menuSetColour(the long id of stack tMenuStack, "paper") into tPaper
+            if tPaper is empty then
+               put kSystemPaper into tPaper
+            end if
+         else
+            -- the list is the system's own menu: always its white paper, only the text colour reaches it
+            put menuSetColour(tBtn, "ink") into tInk
+            put kSystemPaper into tPaper
+         end if
+         if tInk is empty then put kSystemInk into tInk
          put Menu.Contrast(tInk, tPaper) into tRatio
-         if (the textColor of tBtn is not empty or the foregroundColor of tBtn is not empty) and the backgroundColor of tBtn is empty then
-            -- the menu trigger rule (owner, 29 Nov): own black text, the theme's own menu paper
-            put "theme" into tSay
-         else if tRatio is empty then
+         if tRatio is empty then
             put "unknown" into tSay
          else if tRatio < kReadable then
             put "low" into tSay
          else
             put "ok" into tSay
          end if
-         if (tSay is not "ok" and tSay is not "theme") or pAll is true then
+         if tSay is not "ok" or pAll is true then
             put tBtn & tab & tMode & tab & tInk & tab & tPaper & tab & tRatio & tab & tSay & return after tOut
          end if
       end repeat
@@ -811,19 +825,17 @@ command Menu.FixPopups pStack, pAll
    put 0 into tCount
    set the itemDelimiter to tab
    repeat for each line tLine in tList
-      if item 6 of tLine is "theme" then next repeat
+      if item 2 of tLine begins with "stack:" then next repeat   -- another stack: by hand
       if pAll is not true and item 2 of tLine is not "popup" then next repeat
       put item 1 of tLine into tBtn
-      set the textColor of tBtn to "0,0,0"
-      set the backgroundColor of tBtn to "255,255,255"
+      set the textColor of tBtn to kSystemInk
       add 1 to tCount
    end repeat
    return tCount
 end Menu.FixPopups
 
 -- the colour pObject shows (pWhich "ink": textColor, else foregroundColor; "paper": backgroundColor) when
--- something in the stack sets it (pObject, its groups, card, stack, main stack); empty when only the
--- engine's own default is left (that default differs by engine and theme: ISSUES 0051)
+-- something sets it (pObject, its groups, card, stack, main stack); empty when nothing does
 private function menuSetColour pObject, pWhich
    local tObj, tC, tErr
    put pObject into tObj
@@ -841,7 +853,11 @@ private function menuSetColour pObject, pWhich
       catch tErr
          put empty into tC
       end try
-      if tC is not empty then return Menu.RGB(tC)
+      if tC is not empty then
+         -- a name we cannot turn into numbers stays as it is (Menu.Contrast says unknown)
+         if Menu.RGB(tC) is empty then return tC
+         return Menu.RGB(tC)
+      end if
       try
          put the long id of the owner of tObj into tObj
       catch tErr
