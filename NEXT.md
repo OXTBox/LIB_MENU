@@ -40,9 +40,12 @@
     in the stack sets counts as "unknown", because OXT-Beyond's dark mode passes only part of its
     colours down (ISSUES 0051). `Menu.FixPopups stack` gives those popups black text on white,
     always as a pair. It saves nothing, and so far it has not been run on any of your stacks.
-  - First finding: in the Python window, Thrmnlra's popup button `xbMenu` (xt3d test bench) has
-    black text on the stack's black, ratio 1. Not changed.
-  - Tests: t83 44/44 and t43 100/100 on both engines; the functions also tried in the Python runtime.
+  - A button with its own text colour but no paper of its own is "theme". That is the menu trigger
+    rule (black text, the theme's own menu paper), so it is not listed and the fix leaves it alone.
+    Thrmnlra's `xbMenu` is one. **Question for you:** in OXT-Beyond on Windows, does a hidden popup's
+    list draw on the system's menu paper, or on the stack's background colour? Headless can't tell.
+  - Tests: t83 47/47 and t43 100/100 on both engines. In the Python runtime only a few calls were tried
+    (Menu.Environment, the colours, CheckPopups and FixPopups on Thrmnlra).
     **Not seen on screen.**
 
 ## For the owner

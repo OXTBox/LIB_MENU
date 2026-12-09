@@ -668,7 +668,8 @@ end Menu.Error
 --   Menu.InkFor(tPaper)         black or white, whichever reads better on tPaper
 --   Menu.CheckPopups(tStack, tAll)  the menu buttons of every card whose text may not read: one line
 --                               each: long id TAB menuMode TAB ink TAB paper TAB ratio TAB low|unknown
---                               (tAll true: every menu button, the good ones say ok)
+--                               (tAll true: every menu button; the good ones say ok, and "theme" = its
+--                               own text colour on the theme's menu paper, the menu trigger rule: let be)
 --   Menu.FixPopups tStack, tAll  those popup buttons (tAll: every menu button) get black text on white,
 --                               as a pair (black alone on an inherited dark paper would be worse);
 --                               the result: how many. Not saved: the caller decides.
@@ -786,14 +787,17 @@ function Menu.CheckPopups pStack, pAll
          put menuSetColour(tBtn, "ink") into tInk
          put menuSetColour(tBtn, "paper") into tPaper
          put Menu.Contrast(tInk, tPaper) into tRatio
-         if tRatio is empty then
+         if (the textColor of tBtn is not empty or the foregroundColor of tBtn is not empty) and the backgroundColor of tBtn is empty then
+            -- the menu trigger rule (owner, 29 Nov): own black text, the theme's own menu paper
+            put "theme" into tSay
+         else if tRatio is empty then
             put "unknown" into tSay
          else if tRatio < kReadable then
             put "low" into tSay
          else
             put "ok" into tSay
          end if
-         if tSay is not "ok" or pAll is true then
+         if (tSay is not "ok" and tSay is not "theme") or pAll is true then
             put tBtn & tab & tMode & tab & tInk & tab & tPaper & tab & tRatio & tab & tSay & return after tOut
          end if
       end repeat
@@ -807,6 +811,7 @@ command Menu.FixPopups pStack, pAll
    put 0 into tCount
    set the itemDelimiter to tab
    repeat for each line tLine in tList
+      if item 6 of tLine is "theme" then next repeat
       if pAll is not true and item 2 of tLine is not "popup" then next repeat
       put item 1 of tLine into tBtn
       set the textColor of tBtn to "0,0,0"
