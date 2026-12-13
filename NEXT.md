@@ -28,6 +28,14 @@
   from folders (`Menus/File/Open/<type>/`, one file = one line: recipe, .lnk, .bat, .ps1 or xTalk).
   Simulated users on V: (alex crowded, kenji code page, jordan shortcuts only). See `OPEN_IN.md`.
 
+- **m1-01** (branch `menu-contrast`, your rule of 12 Dec 2026): a popup's text is **black in LiveCode, white
+  in OXT-Beyond**. That is the only colour a script can give it; the background is not ours.
+  - `Menu.Ink()` answers the colour. LIB_MENU's own popup (the one the boards use) takes it every time.
+  - `Menu.InkPopups stack` gives it to every popup button of a stack. It saves nothing.
+  - `Menu.Environment()` answers engine,mode: OXT-Beyond / OpenXTalk / LiveCode / Python, and IDE /
+    built app / headless. OXT-Beyond is told from LiveCode by `the version` (`9.7.1-BeyondEngine`).
+  - The contrast checker of 8-9 Dec and its colour-name list are gone.
+
 ## For the owner
 
 - Try a board (Project Map or On Git or Not): click a box, pick "Explore here..." and

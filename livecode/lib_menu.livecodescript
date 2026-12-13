@@ -467,6 +467,7 @@ end Menu.Pick
 
 command Menu.Show pName, pButton
    set the text of pButton to Menu.Text(pName)
+   set the foregroundColor of pButton to Menu.Ink()
    popup pButton at the mouseLoc
 end Menu.Show
 
@@ -488,9 +489,7 @@ end Menu.Show
 --   (its own handler, the ending); anything else sends menuPopPick pMenu, pItem to the target.
 --   pItem is as menuPick gives it: "Sub|Item" for a submenu item.
 
-constant kPopName = "LIB_MENU_Popup"
-constant kPopInk = "0,0,0"          -- plain black on white, like any system menu
-constant kPopPaper = "255,255,255"
+constant kPopName = "LIB_MENU_Popup"   -- its text colour: Menu.Ink()
 constant kPopHilite = "51,153,255"
 constant kPopBorder = "128,128,128"
 
@@ -512,8 +511,7 @@ function Menu.PopButton pObject
       set the defaultStack to the short name of tStack
       -- colour the template BEFORE create (owner's rule): nothing is born in the stack's green
       reset the templateButton
-      set the textColor of the templateButton to kPopInk
-      set the backgroundColor of the templateButton to kPopPaper
+      set the foregroundColor of the templateButton to Menu.Ink()
       set the hiliteColor of the templateButton to kPopHilite
       set the borderColor of the templateButton to kPopBorder
       set the style of the templateButton to "menu"
@@ -530,8 +528,8 @@ function Menu.PopButton pObject
    set the style of tBtn to "menu"
    set the menuMode of tBtn to "popup"
    set the visible of tBtn to false
-   set the textColor of tBtn to kPopInk
-   set the backgroundColor of tBtn to kPopPaper
+   set the foregroundColor of tBtn to Menu.Ink()
+   set the backgroundColor of tBtn to empty   -- not ours to set; clears what older versions saved
    set the hiliteColor of tBtn to kPopHilite
    set the borderColor of tBtn to kPopBorder
    set the traversalOn of tBtn to false
@@ -591,6 +589,7 @@ command Menu.PopFor pTarget, pText, pAt
       put the left of pTarget & "," & the bottom of pTarget into tLoc
    end if
    try
+      set the foregroundColor of tBtn to Menu.Ink()   -- right before it pops (owner, 12 Dec)
       popup tBtn at tLoc
    catch tErr
       put "the popup could not show (no screen?)" into sError
@@ -655,6 +654,85 @@ end menuCardOf
 function Menu.Error
    return sError
 end Menu.Error
+
+-------------------------------------------------------------------- where we run, and a popup's text colour (m1-01)
+-- The owner's rule (12 Dec 2026): a script has no say over a popup menu's background. The one thing to set
+-- is the popup button's foregroundColor: black in LiveCode, white in OXT-Beyond.
+--   Menu.Environment()          engine,mode: OXT-Beyond | OpenXTalk | LiveCode | Python | other,
+--                               IDE | built app | headless (the Python runtime says built app)
+--   Menu.EngineOf(tVersion), Menu.ModeOf(tEnvironment)  the same from given strings (tests)
+--   Menu.Ink(tEngine)           the popup text colour: 255,255,255 in OXT-Beyond, 0,0,0 anywhere else
+--                               (tEngine empty: the engine we run in)
+--   Menu.InkPopups tStack       every popup menu button on every card of tStack gets that colour; a popup
+--                               that shows a stack (menuName) keeps that stack's own. The result: how
+--                               many. Nothing is saved.
+
+function Menu.EngineOf pVersion
+   if pVersion is "(none)" then return "Python"   -- our Python runtime has no "the version"
+   if pVersion contains "Beyond" then return "OXT-Beyond"
+   if pVersion contains "OpenXTalk" or pVersion contains "OXT" then return "OpenXTalk"
+   if char 1 of pVersion is an integer then return "LiveCode"
+   return "other"
+end Menu.EngineOf
+
+function Menu.ModeOf pEnvironment
+   switch pEnvironment
+      case "development"
+         return "IDE"
+      case "standalone application"
+         return "built app"
+      case "server"
+      case "command line"
+         return "headless"
+   end switch
+   if pEnvironment is empty then return "unknown"
+   return pEnvironment
+end Menu.ModeOf
+
+function Menu.Environment
+   local tVersion, tEnv, tErr
+   try
+      put the version into tVersion
+   catch tErr
+      put "(none)" into tVersion
+   end try
+   try
+      put the environment into tEnv
+   catch tErr
+      put empty into tEnv
+   end try
+   return Menu.EngineOf(tVersion) & "," & Menu.ModeOf(tEnv)
+end Menu.Environment
+
+function Menu.Ink pEngine
+   if pEngine is empty then put item 1 of Menu.Environment() into pEngine
+   if pEngine is "OXT-Beyond" then return "255,255,255"
+   return "0,0,0"
+end Menu.Ink
+
+command Menu.InkPopups pStack
+   local tBtn, tInk, tSeen, tCount, tMenuStack
+   if pStack is empty or there is not a stack pStack then
+      put "no stack " & pStack into sError
+      return 0
+   end if
+   put the long id of stack pStack into pStack
+   put Menu.Ink() into tInk
+   put 0 into tCount
+   repeat with c = 1 to the number of cards of pStack
+      repeat with b = 1 to the number of buttons of card c of pStack
+         put the long id of button b of card c of pStack into tBtn
+         if the style of tBtn is not "menu" or the menuMode of tBtn is not "popup" then next repeat
+         if tSeen[the short id of tBtn] is true then next repeat   -- a group on many cards: once
+         put true into tSeen[the short id of tBtn]
+         put the menuName of tBtn into tMenuStack
+         if tMenuStack is not empty and there is a stack tMenuStack then next repeat
+         set the foregroundColor of tBtn to tInk
+         add 1 to tCount
+      end repeat
+   end repeat
+   return tCount
+end Menu.InkPopups
 
 -------------------------------------------------------------------- private
 
