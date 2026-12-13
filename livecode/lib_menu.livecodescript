@@ -467,6 +467,7 @@ end Menu.Pick
 
 command Menu.Show pName, pButton
    set the text of pButton to Menu.Text(pName)
+   set the foregroundColor of pButton to Menu.Ink()
    popup pButton at the mouseLoc
 end Menu.Show
 
@@ -588,6 +589,7 @@ command Menu.PopFor pTarget, pText, pAt
       put the left of pTarget & "," & the bottom of pTarget into tLoc
    end if
    try
+      set the foregroundColor of tBtn to Menu.Ink()   -- right before it pops (owner, 12 Dec)
       popup tBtn at tLoc
    catch tErr
       put "the popup could not show (no screen?)" into sError
