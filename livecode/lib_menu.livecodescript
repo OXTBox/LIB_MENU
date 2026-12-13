@@ -488,9 +488,7 @@ end Menu.Show
 --   (its own handler, the ending); anything else sends menuPopPick pMenu, pItem to the target.
 --   pItem is as menuPick gives it: "Sub|Item" for a submenu item.
 
-constant kPopName = "LIB_MENU_Popup"
-constant kPopInk = "0,0,0"          -- plain black on white, like any system menu
-constant kPopPaper = "255,255,255"
+constant kPopName = "LIB_MENU_Popup"   -- its text colour: Menu.Ink()
 constant kPopHilite = "51,153,255"
 constant kPopBorder = "128,128,128"
 
@@ -512,8 +510,7 @@ function Menu.PopButton pObject
       set the defaultStack to the short name of tStack
       -- colour the template BEFORE create (owner's rule): nothing is born in the stack's green
       reset the templateButton
-      set the textColor of the templateButton to kPopInk
-      set the backgroundColor of the templateButton to kPopPaper
+      set the foregroundColor of the templateButton to Menu.Ink()
       set the hiliteColor of the templateButton to kPopHilite
       set the borderColor of the templateButton to kPopBorder
       set the style of the templateButton to "menu"
@@ -530,8 +527,8 @@ function Menu.PopButton pObject
    set the style of tBtn to "menu"
    set the menuMode of tBtn to "popup"
    set the visible of tBtn to false
-   set the textColor of tBtn to kPopInk
-   set the backgroundColor of tBtn to kPopPaper
+   set the foregroundColor of tBtn to Menu.Ink()
+   set the backgroundColor of tBtn to empty   -- not ours to set; clears what older versions saved
    set the hiliteColor of tBtn to kPopHilite
    set the borderColor of tBtn to kPopBorder
    set the traversalOn of tBtn to false
@@ -656,29 +653,17 @@ function Menu.Error
    return sError
 end Menu.Error
 
--------------------------------------------------------------------- where we run, and menus that read (m1-01)
--- The owner (3 Dec): tell OXT-Beyond from LiveCode (and a built app), and make sure every popup menu
--- button's text reads. The owner (9 Dec, seen in OXT-Beyond): a menu's list is the system's own white
--- menu. The stack's and the button's backgroundColor never reach it; only the text colour
--- (foregroundColor / textColor, the button's own or inherited) does. So the paper is always white here,
--- and a text colour nothing sets is the system's black. A button whose menuName is a stack shows that
--- stack as its menu, and that stack's own colours show.
+-------------------------------------------------------------------- where we run, and a popup's text colour (m1-01)
+-- The owner's rule (12 Dec 2026): a script has no say over a popup menu's background. The one thing to set
+-- is the popup button's foregroundColor: black in LiveCode, white in OXT-Beyond.
 --   Menu.Environment()          engine,mode: OXT-Beyond | OpenXTalk | LiveCode | Python | other,
 --                               IDE | built app | headless (the Python runtime says built app)
 --   Menu.EngineOf(tVersion), Menu.ModeOf(tEnvironment)  the same from given strings (tests)
---   Menu.RGB(tColour)           "r,g,b" from r,g,b / #rrggbb / a colour name; empty when unknown
---   Menu.Contrast(tInk, tPaper) the contrast ratio, 1 to 21 (WCAG), 2 decimals; empty when unknown
---   Menu.InkFor(tPaper)         black or white, whichever reads better on tPaper
---   Menu.CheckPopups(tStack, tAll)  the menu buttons of every card (tabs left out) whose text does not
---                               read: one line each: long id TAB menuMode (or stack:<name>) TAB ink TAB
---                               paper TAB ratio TAB low|unknown (tAll true: every one; the good say ok)
---   Menu.FixPopups tStack, tAll  those popup buttons (tAll: every menu button) get black text; a stack
---                               menu is left for a person. The result: how many. Not saved.
-
-constant kReadable = 4.5     -- WCAG AA for ordinary text
-constant kSystemPaper = "255,255,255"   -- the system menu list (owner, 9 Dec)
-constant kSystemInk = "0,0,0"
-local sColourNames           -- lower-case name, no spaces -> r,g,b (Data/colour_names.txt)
+--   Menu.Ink(tEngine)           the popup text colour: 255,255,255 in OXT-Beyond, 0,0,0 anywhere else
+--                               (tEngine empty: the engine we run in)
+--   Menu.InkPopups tStack       every popup menu button on every card of tStack gets that colour; a popup
+--                               that shows a stack (menuName) keeps that stack's own. The result: how
+--                               many. Nothing is saved.
 
 function Menu.EngineOf pVersion
    if pVersion is "(none)" then return "Python"   -- our Python runtime has no "the version"
@@ -717,171 +702,35 @@ function Menu.Environment
    return Menu.EngineOf(tVersion) & "," & Menu.ModeOf(tEnv)
 end Menu.Environment
 
-function Menu.RGB pColour
-   local tR, tKey
-   put word 1 to -1 of pColour into pColour
-   if pColour is empty then return empty
-   if the number of items of pColour >= 3 then
-      repeat with i = 1 to 3
-         if item i of pColour is not an integer or item i of pColour < 0 or item i of pColour > 255 then return empty
-         put (item i of pColour + 0) & "," after tR
-      end repeat
-      return char 1 to -2 of tR
-   end if
-   if char 1 of pColour is "#" then
-      if not matchText(pColour, "^#[0-9A-Fa-f]{6}$") then return empty
-      repeat with i = 2 to 6 step 2
-         put baseConvert(char i to i + 1 of pColour, 16, 10) & "," after tR
-      end repeat
-      return char 1 to -2 of tR
-   end if
-   menuLoadColourNames
-   put toLower(replaceText(pColour, "\s", "")) into tKey
-   return sColourNames[tKey]
-end Menu.RGB
+function Menu.Ink pEngine
+   if pEngine is empty then put item 1 of Menu.Environment() into pEngine
+   if pEngine is "OXT-Beyond" then return "255,255,255"
+   return "0,0,0"
+end Menu.Ink
 
--- the WCAG relative luminance of r,g,b (0 black .. 1 white)
-function Menu.Luminance pRGB
-   local tSum, c
-   put Menu.RGB(pRGB) into pRGB
-   if pRGB is empty then return empty
-   put 0 into tSum
-   repeat with i = 1 to 3
-      put item i of pRGB / 255 into c
-      if c <= 0.03928 then
-         put c / 12.92 into c
-      else
-         put ((c + 0.055) / 1.055) ^ 2.4 into c
-      end if
-      add c * item i of "0.2126,0.7152,0.0722" to tSum
-   end repeat
-   return tSum
-end Menu.Luminance
-
-function Menu.Contrast pInk, pPaper
-   local a, b
-   put Menu.Luminance(pInk) into a
-   put Menu.Luminance(pPaper) into b
-   if a is empty or b is empty then return empty
-   return round((max(a, b) + 0.05) / (min(a, b) + 0.05), 2)
-end Menu.Contrast
-
-function Menu.InkFor pPaper
-   if Menu.Contrast("0,0,0", pPaper) >= Menu.Contrast("255,255,255", pPaper) then return "0,0,0"
-   return "255,255,255"
-end Menu.InkFor
-
-function Menu.CheckPopups pStack, pAll
-   local tOut, tSeen, tKey, tBtn, tInk, tPaper, tRatio, tSay, tMode, tMenuStack
+command Menu.InkPopups pStack
+   local tBtn, tInk, tSeen, tCount, tMenuStack
    if pStack is empty or there is not a stack pStack then
       put "no stack " & pStack into sError
-      return empty
+      return 0
    end if
    put the long id of stack pStack into pStack
+   put Menu.Ink() into tInk
+   put 0 into tCount
    repeat with c = 1 to the number of cards of pStack
       repeat with b = 1 to the number of buttons of card c of pStack
          put the long id of button b of card c of pStack into tBtn
-         if the style of tBtn is not "menu" then next repeat
-         put the menuMode of tBtn into tMode
-         if tMode is "tabbed" then next repeat   -- tabs are drawn in the card, not as a list
-         -- a group on many cards: once
-         put the short id of tBtn & "/" & the short name of the owner of card c of pStack into tKey
-         if tSeen[tKey] is true then next repeat
-         put true into tSeen[tKey]
+         if the style of tBtn is not "menu" or the menuMode of tBtn is not "popup" then next repeat
+         if tSeen[the short id of tBtn] is true then next repeat   -- a group on many cards: once
+         put true into tSeen[the short id of tBtn]
          put the menuName of tBtn into tMenuStack
-         if tMenuStack is not empty and there is a stack tMenuStack then
-            -- a stack shown as the menu: its own colours show (stack menu)
-            put "stack:" & the short name of stack tMenuStack into tMode
-            put menuSetColour(the long id of stack tMenuStack, "ink") into tInk
-            put menuSetColour(the long id of stack tMenuStack, "paper") into tPaper
-            if tPaper is empty then
-               put kSystemPaper into tPaper
-            end if
-         else
-            -- the list is the system's own menu: always its white paper, only the text colour reaches it
-            put menuSetColour(tBtn, "ink") into tInk
-            put kSystemPaper into tPaper
-         end if
-         if tInk is empty then put kSystemInk into tInk
-         put Menu.Contrast(tInk, tPaper) into tRatio
-         if tRatio is empty then
-            put "unknown" into tSay
-         else if tRatio < kReadable then
-            put "low" into tSay
-         else
-            put "ok" into tSay
-         end if
-         if tSay is not "ok" or pAll is true then
-            put tBtn & tab & tMode & tab & tInk & tab & tPaper & tab & tRatio & tab & tSay & return after tOut
-         end if
+         if tMenuStack is not empty and there is a stack tMenuStack then next repeat
+         set the foregroundColor of tBtn to tInk
+         add 1 to tCount
       end repeat
    end repeat
-   return char 1 to -2 of tOut
-end Menu.CheckPopups
-
-command Menu.FixPopups pStack, pAll
-   local tList, tLine, tCount, tBtn
-   put Menu.CheckPopups(pStack, false) into tList
-   put 0 into tCount
-   set the itemDelimiter to tab
-   repeat for each line tLine in tList
-      if item 2 of tLine begins with "stack:" then next repeat   -- another stack: by hand
-      if pAll is not true and item 2 of tLine is not "popup" then next repeat
-      put item 1 of tLine into tBtn
-      set the textColor of tBtn to kSystemInk
-      add 1 to tCount
-   end repeat
    return tCount
-end Menu.FixPopups
-
--- the colour pObject shows (pWhich "ink": textColor, else foregroundColor; "paper": backgroundColor) when
--- something sets it (pObject, its groups, card, stack, main stack); empty when nothing does
-private function menuSetColour pObject, pWhich
-   local tObj, tC, tErr
-   put pObject into tObj
-   repeat 12 times
-      if tObj is empty then exit repeat
-      try
-         if pWhich is "ink" then
-            put the textColor of tObj into tC
-            if tC is empty then
-               put the foregroundColor of tObj into tC
-            end if
-         else
-            put the backgroundColor of tObj into tC
-         end if
-      catch tErr
-         put empty into tC
-      end try
-      if tC is not empty then
-         -- a name we cannot turn into numbers stays as it is (Menu.Contrast says unknown)
-         if Menu.RGB(tC) is empty then return tC
-         return Menu.RGB(tC)
-      end if
-      try
-         put the long id of the owner of tObj into tObj
-      catch tErr
-         put empty into tObj
-      end try
-   end repeat
-   return empty
-end menuSetColour
-
-private command menuLoadColourNames
-   local tPath, tLine
-   if sColourNames is an array then exit menuLoadColourNames
-   put the effective fileName of stack "LIB_MENU" into tPath
-   set the itemDelimiter to "/"
-   put item 1 to -3 of tPath & "/Data/colour_names.txt" into tPath
-   put empty into sColourNames
-   put "" into sColourNames["-"]
-   if there is not a file tPath then exit menuLoadColourNames
-   set the itemDelimiter to tab
-   repeat for each line tLine in url ("file:" & tPath)
-      if char 1 of tLine is "#" or tLine is empty then next repeat
-      put item 2 of tLine into sColourNames[item 1 of tLine]
-   end repeat
-end menuLoadColourNames
+end Menu.InkPopups
 
 -------------------------------------------------------------------- private
 

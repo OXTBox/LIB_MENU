@@ -28,27 +28,13 @@
   from folders (`Menus/File/Open/<type>/`, one file = one line: recipe, .lnk, .bat, .ps1 or xTalk).
   Simulated users on V: (alex crowded, kenji code page, jordan shortcuts only). See `OPEN_IN.md`.
 
-- **m1-01** (8 Dec 2026, branch `menu-contrast`, waiting for you): LIB_MENU knows where it runs and
-  checks that popup menu text reads.
+- **m1-01** (branch `menu-contrast`, your rule of 12 Dec 2026): a popup's text is **black in LiveCode, white
+  in OXT-Beyond**. That is the only colour a script can give it; the background is not ours.
+  - `Menu.Ink()` answers the colour. LIB_MENU's own popup (the one the boards use) takes it every time.
+  - `Menu.InkPopups stack` gives it to every popup button of a stack. It saves nothing.
   - `Menu.Environment()` answers engine,mode: OXT-Beyond / OpenXTalk / LiveCode / Python, and IDE /
     built app / headless. OXT-Beyond is told from LiveCode by `the version` (`9.7.1-BeyondEngine`).
-    The Python runtime has no `the version`, so it answers `Python,built app`.
-  - `Menu.Contrast(ink, paper)` gives the reading ratio (1 to 21; 4.5 or more reads), from numbers,
-    `#rrggbb` or colour names. The names come from `Data/colour_names.txt`, made from X11 by
-    `tools/make_colour_names.py`.
-  - **What you saw (9 Dec, OXT-Beyond):** a menu's list is the system's own white menu. The stack's
-    and the button's background colours never reach it; only the text colour does (the button's own,
-    or one it inherits from the stack). The menu itself is a stack: a button whose `menuName` names a
-    stack shows that stack, and its own colours.
-  - `Menu.CheckPopups(stack)` lists every menu button (tabs left out) whose text won't read on that white
-    list: for example light grey text inherited from a game's stack. Text nothing sets counts as the
-    system's black. A stack menu is judged by its own colours. A colour name it can't read is "unknown".
-  - `Menu.FixPopups stack` gives those popups black text. A stack menu is left for a person to fix.
-    It saves nothing, and so far it has not been run on any of your stacks.
-  - Thrmnlra's `xbMenu` (black text): ok, 21.
-  - Tests: t83 50/50 and t43 100/100 on both engines. In the Python runtime only a few calls were tried
-    (Menu.Environment, the colours, CheckPopups on Thrmnlra).
-    **Not seen on screen.**
+  - The contrast checker of 8-9 Dec and its colour-name list are gone.
 
 ## For the owner
 
